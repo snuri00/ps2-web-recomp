@@ -1029,7 +1029,8 @@ ProgramFn lookup(std::uint32_t address) {
     g_last_key = key;
     e.key = key;
     const auto it = g_programs.find(key);
-    e.function = it == g_programs.end() ? nullptr : it->second;
+    const bool translated = it != g_programs.end();
+    e.function = translated ? it->second : nullptr;
     e.jit = nullptr;
     const int jit_mode = jit::mode();
     if (jit_mode == 2 || (jit_mode >= 1 && jit_mode != 3 && !e.function)) e.function = jit_program(key, address);
@@ -1041,7 +1042,9 @@ ProgramFn lookup(std::uint32_t address) {
     if (e.candidates.size() < 8) e.candidates.push_back(std::move(c));
     else e.candidates[e.next++ % 8] = std::move(c);
     static const std::string record = record_dir();
-    if (!e.function && (!record.empty() || g_options.on_vu_program)) {
+    // A program the page compiles on the fly is still one the build lacks:
+    // keep it so the next port.sh translates it ahead of time.
+    if (!translated && (!record.empty() || g_options.on_vu_program)) {
         char name[64];
         std::snprintf(name, sizeof name, "%016llX_%04X.bin", static_cast<unsigned long long>(key), address & 16383u);
         if (g_options.on_vu_program) {
