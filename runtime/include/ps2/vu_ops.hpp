@@ -559,12 +559,23 @@ struct FlagPipe {
     // three instructions after a pair of CLIPs, with an MTIR between that
     // waits one or two cycles for its operand; Metal Gear Solid 2 and 3 read
     // them four to six instructions after three CLIPs in a row, with no wait.
+    // The value is the one written last in time, not in program order: FCSET takes effect at
+    // once (its entry is dated four cycles back), so a CLIP issued just before it still lands
+    // after it. Guitar Hero II's clipper does FCSET 0 between a pair of CLIPs and the FCGET
+    // one instruction later that reads them.
     PS2_VU_INLINE std::uint32_t clip() const {
+        std::uint32_t value = clip_v[(ch - 8) & 7u], latest = 0;
+        bool found = false;
         for (unsigned k = 1; k <= 8; ++k) {
             const unsigned i = (ch - k) & 7u;
-            if (clip_ts[i] + 4u <= now()) return clip_v[i];
+            const std::uint32_t at = clip_ts[i] + 4u;
+            if (at <= now() && (!found || at > latest)) {
+                found = true;
+                latest = at;
+                value = clip_v[i];
+            }
         }
-        return clip_v[(ch - 8) & 7u];
+        return value;
     }
 };
 
