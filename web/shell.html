@@ -625,7 +625,8 @@ async function startAudio() {
 const keys = new Set();
 const keyMap = { ArrowUp: 4, ArrowRight: 5, ArrowDown: 6, ArrowLeft: 7, KeyZ: 14, KeyX: 13, KeyA: 15, KeyS: 12,
                  KeyQ: 10, KeyW: 11, Digit1: 8, Digit2: 9, Enter: 3, Backspace: 0 };
-const stickKeys = new Set(['KeyI', 'KeyJ', 'KeyK', 'KeyL']);
+const stickKeys = new Set(['KeyI', 'KeyJ', 'KeyK', 'KeyL', 'Digit8', 'Digit4', 'Digit5', 'Digit6', 'Numpad8', 'Numpad4', 'Numpad5', 'Numpad6']);
+const held = (...codes) => codes.some((code) => keys.has(code));
 window.addEventListener('keydown', (e) => { if (e.code in keyMap || stickKeys.has(e.code)) { keys.add(e.code); e.preventDefault(); } });
 window.addEventListener('keyup', (e) => { keys.delete(e.code); });
 const padButtons = [[0, 14], [1, 13], [2, 15], [3, 12], [4, 10], [5, 11], [6, 8], [7, 9], [8, 0], [9, 3], [10, 1], [11, 2],
@@ -651,6 +652,10 @@ function pollPlayer(port, gamepad, own) {
     if (keys.has('KeyL')) lx = 255;
     if (keys.has('KeyI')) ly = 0;
     if (keys.has('KeyK')) ly = 255;
+    if (held('Digit4', 'Numpad4')) rx = 0;
+    if (held('Digit6', 'Numpad6')) rx = 255;
+    if (held('Digit8', 'Numpad8')) ry = 0;
+    if (held('Digit5', 'Numpad5')) ry = 255;
     if (touchPad.stick) {
       lx = axis(touchPad.x);
       ly = axis(touchPad.y);
@@ -667,8 +672,8 @@ function pollPlayer(port, gamepad, own) {
     if (gamepad.axes.length >= 4) {
       if (lx === 128) lx = axis(gamepad.axes[0]);
       if (ly === 128) ly = axis(gamepad.axes[1]);
-      rx = axis(gamepad.axes[2]);
-      ry = axis(gamepad.axes[3]);
+      if (rx === 128) rx = axis(gamepad.axes[2]);
+      if (ry === 128) ry = axis(gamepad.axes[3]);
     }
   }
   const state = buttons + lx * 65536 + ly * 16777216 + rx * 4294967296 + ry * 1099511627776;
