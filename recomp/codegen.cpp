@@ -838,6 +838,7 @@ void generate(const std::vector<Translation> &translations, const CodegenOptions
         }
         if (!t.relocatable && !t.fixed_module) {
             main_units = rows.size();
+            if (!t.name.empty()) programs << std::format(" ps2::register_program(\"{}\", gen::kUnits, {}u);", t.name, rows.size());
             continue;
         }
         table << "const std::uint32_t " << t.prefix << "checks[] = {";

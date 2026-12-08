@@ -388,7 +388,7 @@ bool select_program(const std::string &name) {
     for (const ExecutableUnits &e : g_executables) {
         if (e.name != name) continue;
         index_units(e.units, e.count);
-        g_program = name;
+        g_program = e.units == g_executables.front().units ? std::string() : name;
         g_instances.clear();
         g_misses.clear();
         g_module_misses.clear();

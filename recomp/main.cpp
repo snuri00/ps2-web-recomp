@@ -272,7 +272,9 @@ int main(int argc, char **argv) {
         if (stats)
             for (const auto &[op, count] : histogram) std::printf("%10zu %s\n", count, name(op));
 
-        std::vector<Translation> translations{{&image, &program, imports.empty() ? nullptr : &imports, "", false, "", 0, {}}};
+        std::string boot_name = std::filesystem::path(elf_path).filename().string();
+        std::transform(boot_name.begin(), boot_name.end(), boot_name.begin(), [](unsigned char ch) { return static_cast<char>(std::toupper(ch)); });
+        std::vector<Translation> translations{{&image, &program, imports.empty() ? nullptr : &imports, "", false, boot_name, 0, {}}};
         std::deque<Image> images;
         std::deque<Program> programs;
         std::size_t module_code = 0;

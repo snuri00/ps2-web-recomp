@@ -421,6 +421,10 @@ std::uint32_t write_args(const std::vector<std::string> &args) {
 }
 
 bool load_exec(Cpu &c, const std::string &path, const std::vector<std::string> &args) {
+    if (kernel::in_handler()) {
+        std::fprintf(stderr, "[ee] LoadExecPS2 from an interrupt handler is not supported\n");
+        return false;
+    }
     std::string name = path.substr(path.find_last_of(":\\/") == std::string::npos ? 0 : path.find_last_of(":\\/") + 1);
     name = name.substr(0, name.find(';'));
     for (char &ch : name) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
@@ -450,6 +454,7 @@ bool load_exec(Cpu &c, const std::string &path, const std::vector<std::string> &
     const std::int64_t budget = c.budget;
     kernel::start_main_thread(entry, 0, static_cast<std::uint32_t>(guest_args.size()), write_args(guest_args));
     c.budget = budget;
+    if (active_program().empty()) apply_patches(true);
     std::fprintf(stderr, "[ee] LoadExecPS2: running %s from 0x%08X\n", name.c_str(), entry);
     c.pc |= kUnwind;
     return true;

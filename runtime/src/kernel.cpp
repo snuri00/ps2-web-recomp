@@ -514,7 +514,12 @@ void handle_syscall(Cpu &c, std::uint32_t pc) {
         if (!load_exec(c, path, args)) halt("program asked to run " + path + ", which could not be started");
         break;
     }
-    case 0x07: halt("ExecPS2 of a program the game loaded itself is not supported"); break;
+    case 0x07: {
+        char reason[96];
+        std::snprintf(reason, sizeof reason, "ExecPS2 of a program the game loaded itself (entry 0x%08X) is not supported", arg(c, 0));
+        halt(reason);
+        break;
+    }
     case 0x10: add_handler(c, g_intc_handlers); break;
     case 0x11: remove_handler(c, g_intc_handlers); break;
     case 0x12: add_handler(c, g_dmac_handlers); break;
