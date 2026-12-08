@@ -19,6 +19,8 @@ T read(const std::vector<std::uint8_t> &data, std::size_t offset) {
 
 }
 
+constexpr std::uint32_t kSectionExecutable = 4u;
+
 Image Image::load(const std::string &path) {
     std::ifstream file(path, std::ios::binary);
     if (!file) throw std::runtime_error("cannot open " + path);
@@ -50,14 +52,15 @@ Image Image::load(const std::string &path) {
     }
 
     const auto shstrndx = read<std::uint16_t>(data, 50);
+    std::pair<std::uint32_t, std::uint32_t> executable{UINT32_MAX, 0};
     for (std::uint32_t i = 0; shoff && i < shnum; ++i) {
         const std::size_t sh = shoff + i * shentsize;
         if (read<std::uint32_t>(data, sh + 4) == 1 && shstrndx < shnum) {
             const std::size_t name = read<std::uint32_t>(data, shoff + shstrndx * shentsize + 16) + read<std::uint32_t>(data, sh);
-            if (name + 6 <= data.size() && std::memcmp(data.data() + name, ".text", 6) == 0) {
-                const auto address = read<std::uint32_t>(data, sh + 12), size = read<std::uint32_t>(data, sh + 20);
-                image.text_ = {address, address + size};
-            }
+            const auto address = read<std::uint32_t>(data, sh + 12), size = read<std::uint32_t>(data, sh + 20);
+            if (name + 6 <= data.size() && std::memcmp(data.data() + name, ".text", 6) == 0) image.text_ = {address, address + size};
+            if ((read<std::uint32_t>(data, sh + 8) & kSectionExecutable) && size && image.executable(address))
+                executable = {std::min(executable.first, address), std::max(executable.second, address + size)};
         }
         if (read<std::uint32_t>(data, sh + 4) != 2) continue;
         const auto symoff = read<std::uint32_t>(data, sh + 16), symsize = read<std::uint32_t>(data, sh + 20);
@@ -69,6 +72,7 @@ Image Image::load(const std::string &path) {
             image.symbols_[value] = reinterpret_cast<const char *>(data.data() + stroff + name);
         }
     }
+    if (image.text_.second <= image.text_.first && executable.second > executable.first) image.text_ = executable;
     return image;
 }
 
