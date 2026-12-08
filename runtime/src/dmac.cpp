@@ -266,6 +266,10 @@ void run_chain(int ch) {
             std::memset(q, 0, 8);
             vif::transfer(ch, q, 1);
         }
+        if (tte && ch == 9) {
+            std::memcpy(g_spr + (c.sadr & (kScratchpadSize - 1)), tagp, 16);
+            c.sadr = (c.sadr + 16) & (kScratchpadSize - 1);
+        }
         bool end = false;
         const std::uint32_t tag_at = c.tadr;
         std::uint32_t data = c.tadr + 16;
