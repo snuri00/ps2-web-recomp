@@ -128,6 +128,8 @@ std::vector<Snr2Module> read_overlays(const std::string &dir) {
         if (header(0) == kOverlayMagic && header(8) == o.base && header(12) + kOverlayHeader <= o.size) {
             o.code_begin = kOverlayHeader;
             o.code_end = kOverlayHeader + header(12);
+            const std::uint32_t ctors = header(24) - o.base;
+            if (header(28) > header(24) && ctors > o.code_end && ctors <= o.size) o.code_end = ctors;
         }
         o.name = stem;
         if (std::any_of(overlays.begin(), overlays.end(), [&](const Snr2Module &m) { return m.base == o.base && m.bytes == o.bytes; })) continue;
