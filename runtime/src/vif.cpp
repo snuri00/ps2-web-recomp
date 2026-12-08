@@ -322,6 +322,7 @@ void transfer(int unit, const std::uint8_t *data, std::uint32_t qwc) {
 }
 
 bool stalled(int unit) { return state(unit).stalled; }
+std::size_t queued_words(int unit) { return state(unit).pending.size(); }
 
 std::uint32_t read(int unit, std::uint32_t reg) {
     const Unit &u = state(unit);

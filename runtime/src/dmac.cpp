@@ -108,6 +108,8 @@ void deliver_ring(int ch, std::uint32_t address, std::uint32_t qwc) {
 
 bool vif_stalled(int ch) { return (ch == 0 || ch == 1) && vif::stalled(ch); }
 
+bool vif_fifo_holds_rest(int ch) { return vif::queued_words(ch) <= (ch == 1 ? 64u : 32u); }
+
 void pause(int ch, bool end) {
     g_ch[ch].paused = true;
     g_ch[ch].pause_end = end;
@@ -211,7 +213,7 @@ void run_normal(int ch) {
     }
     c.madr += c.qwc * 16;
     c.qwc = 0;
-    if (vif_stalled(ch)) {
+    if (vif_stalled(ch) && !vif_fifo_holds_rest(ch)) {
         pause(ch, true);
         return;
     }
@@ -236,7 +238,7 @@ void run_chain(int ch) {
             c.madr += c.qwc * 16;
         }
         c.qwc = 0;
-        if (vif_stalled(ch)) {
+        if (vif_stalled(ch) && !(end && vif_fifo_holds_rest(ch))) {
             pause(ch, end);
             return;
         }
@@ -315,7 +317,7 @@ void run_chain(int ch) {
             deliver(ch, data, qwc);
             c.madr = data + qwc * 16;
         }
-        if (vif_stalled(ch)) {
+        if (vif_stalled(ch) && !((end || (tie && irq)) && vif_fifo_holds_rest(ch))) {
             pause(ch, end || (tie && irq));
             return;
         }
