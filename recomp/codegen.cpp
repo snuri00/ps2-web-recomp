@@ -819,6 +819,7 @@ void generate(const std::vector<Translation> &translations, const CodegenOptions
     };
     std::vector<PieceRow> pieces;
     std::pair<std::uint32_t, std::uint32_t> area{UINT32_MAX, 0};
+    std::ostringstream programs;
     for (const Translation &t : translations) {
         const std::vector<UnitRow> rows = Generator(t, options).run();
         written += rows.size();
@@ -827,10 +828,14 @@ void generate(const std::vector<Translation> &translations, const CodegenOptions
             header << "void " << r.function << "(ps2::Cpu &c, std::uint32_t entry, std::uint32_t depth);\n";
             header << "extern const std::uint16_t " << r.table << "[];\n";
         }
-        table << "const ps2::UnitInfo " << (t.relocatable || t.fixed_module ? t.prefix + "units" : "kUnits") << "[] = {\n";
+        table << "const ps2::UnitInfo " << (t.relocatable || t.fixed_module || t.executable ? t.prefix + "units" : "kUnits") << "[] = {\n";
         for (const UnitRow &r : rows)
             table << std::format("    {{{}, {}u, &{}, {}}},\n", hex(t.fixed_module ? r.base - t.fixed_base : r.base), r.size, r.function, r.table);
         table << "};\n\n";
+        if (t.executable) {
+            programs << std::format(" ps2::register_program(\"{}\", gen::{}units, {}u);", t.name, t.prefix, rows.size());
+            continue;
+        }
         if (!t.relocatable && !t.fixed_module) {
             main_units = rows.size();
             continue;
@@ -858,14 +863,14 @@ void generate(const std::vector<Translation> &translations, const CodegenOptions
     if (module_count) table << " ps2::register_modules(gen::kModules, " << module_count << "u);";
     if (!pieces.empty())
         table << std::format(" ps2::register_templates(gen::kTemplatePieces, {}u, {}, {});", pieces.size(), hex(area.first), hex(area.second));
-    table << " }\n";
+    table << programs.str() << " }\n";
     write_if_changed(fs::path(options.output) / "units.hpp", header.str());
     write_if_changed(fs::path(options.output) / "table.cpp", table.str());
     // Units of an earlier translation that this one no longer has (a module
     // regrouped under a new name, a smaller image) would still be built.
     std::set<std::string> kept;
     for (const std::string &name : unit_names) kept.insert(name + ".cpp");
-    static const std::regex unit_file("(m_.*_)?unit_[0-9A-F]{4}\\.cpp");
+    static const std::regex unit_file("([me]_.*_)?unit_[0-9A-F]{4}\\.cpp");
     for (const auto &entry : fs::directory_iterator(options.output)) {
         const std::string file = entry.path().filename().string();
         if (std::regex_match(file, unit_file) && !kept.contains(file)) fs::remove(entry.path());

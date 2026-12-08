@@ -45,6 +45,7 @@ struct Translation {
     };
     std::vector<Piece> pieces{};
     std::pair<std::uint32_t, std::uint32_t> area{};
+    bool executable{};
 };
 
 inline constexpr std::uint32_t kTemplateBase = 0x08000000u;

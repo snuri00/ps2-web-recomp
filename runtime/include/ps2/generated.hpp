@@ -63,6 +63,7 @@ inline std::uint32_t template_mask(std::uint32_t w) {
 }
 
 void register_units(const UnitInfo *units, std::uint32_t count);
+void register_program(const char *name, const UnitInfo *units, std::uint32_t count);
 void register_modules(const ModuleInfo *modules, std::uint32_t count);
 void register_templates(const TemplatePiece *pieces, std::uint32_t count, std::uint32_t area_begin, std::uint32_t area_end);
 

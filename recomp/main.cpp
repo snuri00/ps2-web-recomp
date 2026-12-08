@@ -4,6 +4,7 @@
 #include "snr2.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -229,7 +230,7 @@ std::vector<TemplateFile> read_templates(const std::string &dir) {
 }
 
 int usage() {
-    std::fprintf(stderr, "usage: eerecomp <elf> [--entries file] [--modules dir] [--overlays dir] [--templates dir] [--probes file] [--out dir] [--stats]\n");
+    std::fprintf(stderr, "usage: eerecomp <elf> [--entries file] [--modules dir] [--overlays dir] [--templates dir] [--program elf]... [--probes file] [--out dir] [--stats]\n");
     return 2;
 }
 
@@ -238,6 +239,7 @@ int usage() {
 int main(int argc, char **argv) {
     if (argc < 2) return usage();
     std::string elf_path = argv[1], entries_path, out, probes_path, modules_dir, overlays_dir, templates_dir;
+    std::vector<std::string> program_paths;
     bool stats = false;
     for (int i = 2; i < argc; ++i) {
         const std::string arg = argv[i];
@@ -248,6 +250,7 @@ int main(int argc, char **argv) {
         else if (arg == "--modules" && i + 1 < argc) modules_dir = argv[++i];
         else if (arg == "--overlays" && i + 1 < argc) overlays_dir = argv[++i];
         else if (arg == "--templates" && i + 1 < argc) templates_dir = argv[++i];
+        else if (arg == "--program" && i + 1 < argc) program_paths.push_back(argv[++i]);
         else return usage();
     }
 
@@ -436,6 +439,21 @@ int main(int argc, char **argv) {
             seeds.insert(seeds.end(), called_out.begin(), called_out.end());
             program = analyse(image, seeds, dynamic_sites(imports), called_in_main);
             std::printf("%zu entry points of the program called from code windows and templates\n", called_out.size());
+        }
+
+        for (const std::string &path : program_paths) {
+            std::string name = std::filesystem::path(path).filename().string();
+            std::transform(name.begin(), name.end(), name.begin(), [](unsigned char ch) { return static_cast<char>(std::toupper(ch)); });
+            std::string identifier = name;
+            std::replace_if(identifier.begin(), identifier.end(), [](unsigned char ch) { return !std::isalnum(ch); }, '_');
+            images.push_back(Image::load(path));
+            std::vector<std::uint32_t> seeds;
+            if (const auto it = entries.modules.find(name); it != entries.modules.end()) seeds = it->second;
+            programs.push_back(analyse(images.back(), seeds));
+            Translation tr{&images.back(), &programs.back(), nullptr, "e_" + identifier + "_", false, name, 0, {}};
+            tr.executable = true;
+            translations.push_back(std::move(tr));
+            std::printf("%s: code %zu instructions (%zu KiB)\n", name.c_str(), code_size(programs.back()), code_size(programs.back()) * 4 / 1024);
         }
 
         if (!out.empty()) {

@@ -21,6 +21,13 @@ std::vector<const UnitInfo *> g_index;
 std::uint32_t g_origin = 0;
 std::uint32_t g_unit_size = 1;
 std::set<std::uint32_t> g_misses;
+struct ExecutableUnits {
+    std::string name;
+    const UnitInfo *units;
+    std::uint32_t count;
+};
+std::vector<ExecutableUnits> g_executables;
+std::string g_program;
 std::set<std::string> g_module_misses;
 
 constexpr std::uint32_t kModuleMagic = 0x32524E53u;
@@ -342,6 +349,12 @@ void record_miss(std::uint32_t pc) {
         return;
     }
     if (!g_misses.insert(pc).second) return;
+    if (!m && !g_program.empty()) {
+        std::snprintf(token, sizeof token, "%s:%x", g_program.c_str(), pc);
+        if (g_options.on_miss) g_options.on_miss(token);
+        if (!g_options.misses_path.empty()) std::ofstream(g_options.misses_path, std::ios::app) << token << "\n";
+        return;
+    }
     if (g_options.on_miss) {
         if (m) std::snprintf(token, sizeof token, "%s:%x", m->module->name, pc - m->base);
         else std::snprintf(token, sizeof token, "%x", pc);
@@ -354,7 +367,7 @@ void record_miss(std::uint32_t pc) {
 
 }
 
-void register_units(const UnitInfo *units, std::uint32_t count) {
+void index_units(const UnitInfo *units, std::uint32_t count) {
     g_units.assign(units, units + count);
     if (g_units.empty()) return;
     std::sort(g_units.begin(), g_units.end(), [](const UnitInfo &a, const UnitInfo &b) { return a.base < b.base; });
@@ -363,6 +376,30 @@ void register_units(const UnitInfo *units, std::uint32_t count) {
     g_index.assign((g_units.back().base - g_origin) / g_unit_size + 1, nullptr);
     for (const UnitInfo &u : g_units) g_index[(u.base - g_origin) / g_unit_size] = &u;
 }
+
+void register_units(const UnitInfo *units, std::uint32_t count) {
+    g_executables.insert(g_executables.begin(), ExecutableUnits{"", units, count});
+    index_units(units, count);
+}
+
+void register_program(const char *name, const UnitInfo *units, std::uint32_t count) { g_executables.push_back(ExecutableUnits{name, units, count}); }
+
+bool select_program(const std::string &name) {
+    for (const ExecutableUnits &e : g_executables) {
+        if (e.name != name) continue;
+        index_units(e.units, e.count);
+        g_program = name;
+        g_instances.clear();
+        g_misses.clear();
+        g_module_misses.clear();
+        g_template_instances.clear();
+        g_no_template.clear();
+        return true;
+    }
+    return false;
+}
+
+const std::string &active_program() { return g_program; }
 
 void register_modules(const ModuleInfo *modules, std::uint32_t count) {
     g_modules = modules;

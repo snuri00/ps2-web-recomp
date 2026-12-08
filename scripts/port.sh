@@ -130,7 +130,16 @@ fi
 templates=()
 [ -d "$game/templates" ] && templates=(--templates "$game/templates")
 
-translate() { "$tools/eerecomp" "$elf" --entries "$game/entries.txt" "${modules[@]}" "${overlays[@]}" "${templates[@]}" --out "$generated" | tail -1; }
+executables=()
+for other in $(python3 -I "$here/disc.py" list "$iso" | awk '{print $NF}' | grep -iE '\.ELF$' || true); do
+  [ "$other" = "$program" ] && continue
+  grep -qiaF "${other##*/}" "$elf" || continue
+  python3 -I "$here/disc.py" extract "$iso" "$game/disc" "$other" > /dev/null
+  executables+=(--program "$game/disc/$other")
+  echo "another executable it can start: $other"
+done
+
+translate() { "$tools/eerecomp" "$elf" --entries "$game/entries.txt" "${modules[@]}" "${overlays[@]}" "${templates[@]}" "${executables[@]}" --out "$generated" | tail -1; }
 
 echo "== [3/6] machine code to C++"
 touch "$game/entries.txt"
